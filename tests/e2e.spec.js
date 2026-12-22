@@ -161,3 +161,58 @@ test('table settings: rename the table from the studio and the menu', async ({ p
   await page.locator('.menu-list [data-menu=settings]').click();
   await expect(page.locator('#settings-name')).toHaveValue('Rivera family');
 });
+
+test('phone: undo and redo table edits until a new edit replaces the redo history', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('./');
+  await page.getByRole('button', { name: /Create my table/ }).click();
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  const redo = page.getByRole('button', { name: 'Redo', exact: true });
+  const pieces = page.locator('#table-canvas .placed-item');
+  await expect(undo).toBeVisible();
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeVisible();
+  await expect(redo).toBeDisabled();
+
+  await page.locator('[data-add=turkey]').click();
+  await page.locator('[data-duplicate]').click();
+  const ids = await pieces.evaluateAll(nodes => nodes.map(n => n.dataset.uid));
+  expect(ids).toHaveLength(2);
+  await undo.click();
+  await expect(pieces).toHaveCount(1);
+  await undo.click();
+  await expect(pieces).toHaveCount(0);
+  await expect(undo).toBeDisabled();
+  await redo.click();
+  await expect(pieces).toHaveAttribute('data-uid', ids[0]);
+  await pieces.click(); // Selecting the restored piece isn't a new edit.
+  await redo.click();
+  await expect(pieces.nth(1)).toHaveAttribute('data-uid', ids[1]);
+  await expect(redo).toBeDisabled();
+
+  await undo.click();
+  await page.locator('[data-rotate]').click();
+  await expect(redo).toBeDisabled();
+  await expect(pieces).toHaveCount(1);
+});
+
+test('a full drag is a single undoable and redoable edit', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: /Create my table/ }).click();
+  await page.locator('[data-add=turkey]').click();
+  const piece = page.locator('#table-canvas .placed-item');
+  const position = () => piece.evaluate(el => [el.style.left, el.style.top]);
+  const start = await position();
+  const box = await piece.boundingBox();
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y + 30, { steps: 5 });
+  await page.mouse.up();
+  const end = await position();
+  expect(end).not.toEqual(start);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await position()).toEqual(start);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  expect(await position()).toEqual(end);
+});

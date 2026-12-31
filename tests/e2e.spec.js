@@ -238,3 +238,61 @@ test('a full drag is a single undoable and redoable edit', async ({ page }) => {
   await page.getByRole('button', { name: 'Redo', exact: true }).click();
   expect(await position()).toEqual(end);
 });
+
+test('the host can print the decorated table and each card without printing controls or anonymous names', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('./');
+  await page.getByRole('button', { name: /Create my table/ }).click();
+  await page.locator('[data-add=turkey]').click();
+  await page.locator('[data-finish]').click();
+  await page.getByRole('button', { name: /Read cards/ }).click();
+  const save = page.getByRole('button', { name: 'Save my cards as a book' });
+  await expect(save).toHaveCount(0); // No empty book.
+  for (const [message, name, anonymous, sticker] of [
+    ['Thank you for <dinner> & pie!', 'Sam', false, 'pumpkin-pie'],
+    ['Thanks for being here.\nSee you soon!', 'Do not print me', true, 'flowers'],
+  ]) {
+    await page.getByRole('button', { name: /Write a card/ }).click();
+    const form = page.locator('[data-card-form]');
+    await form.locator('textarea').fill(message);
+    await form.locator('input[name=name]').fill(name);
+    await form.locator('input[name=anonymous]').setChecked(anonymous);
+    await form.locator(`label:has(input[value="${sticker}"])`).click();
+    await form.getByRole('button', { name: /Place card on table/ }).click();
+    await page.getByRole('button', { name: /Read cards/ }).click();
+  }
+  await save.click();
+  const book = page.getByRole('main');
+  await expect(book.getByRole('heading', { name: 'Our thank-you book' })).toBeFocused();
+  await expect(book.locator('.table-canvas img[alt="Roast turkey"]')).toBeVisible();
+  const cards = book.getByRole('article');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText('Thank you for <dinner> & pie!');
+  await expect(cards.first()).toContainText('Sam');
+  await expect(cards.first().locator('img')).toHaveAttribute('src', /pumpkin-pie\.png$/);
+  await expect(cards.last()).toContainText('Anonymous');
+  await expect(cards.last().locator('img')).toHaveAttribute('src', /sunflowers\.png$/);
+  await expect(book).not.toContainText('Do not print me');
+  await expect(book.locator('dinner')).toHaveCount(0);
+  await page.evaluate(() => { window.print = () => { document.body.dataset.printCalled = 'yes'; }; });
+  await book.getByRole('button', { name: 'Print or save PDF' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-print-called', 'yes');
+  await page.emulateMedia({ media: 'print' });
+  await expect(book.getByRole('navigation', { includeHidden:true })).toBeHidden();
+  await expect(cards.last()).toBeVisible();
+  expect(await cards.first().evaluate(el => getComputedStyle(el).breakBefore)).toBe('page');
+  await page.emulateMedia({ media: 'screen' });
+  await page.getByRole('button', { name: 'Back to cards' }).click();
+  await expect(save).toBeFocused();
+});
+
+test('guest snapshot readers cannot open the host card book even when their own card is readable', async ({ page }) => {
+  const table = { items: [], hostName: 'Example family', cards: [
+    { id:'example', message:'Guest-written message', name:'Example guest', food:'flowers' }
+  ] };
+  await page.goto('./#table=' + Buffer.from(JSON.stringify(table)).toString('base64'));
+  await page.getByRole('button', { name: /See the cards/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('Guest-written message');
+  await expect(page.getByRole('button', { name: 'Save my cards as a book' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Print or save PDF' })).toHaveCount(0);
+});

@@ -236,3 +236,22 @@ a.card-row{text-decoration:none;color:inherit}
 .google-btn:hover{background:#f8f9fa}
 .google-btn .g{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:conic-gradient(#ea4335 0 25%,#fbbc05 0 50%,#34a853 0 75%,#4285f4 0);font-size:12px}
 .or-line{display:flex;align-items:center;gap:10px;color:#a38a78;font-size:13px;margin:14px 0 4px}.or-line:before,.or-line:after{content:'';flex:1;height:1px;background:#ead3b4}
+
+/* The keepsake is a host-only preview, not hidden private content on the shared table. */
+.card-book { max-width: 48rem; margin: 0 auto; padding: 1rem; text-align: center; overflow-wrap: anywhere; }
+.book-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
+.book-cover, .book-card { padding: clamp(1rem, 4vw, 2.5rem); margin-bottom: 1rem; border: 1px solid #dec8ae; border-radius: 1rem; background: #fffaf0; }
+.card-book h1, .card-book h2 { font-family: 'Fraunces', Georgia, serif; margin: .5em 0; }
+.book-cover .table-canvas { width: 100%; overflow: hidden; }
+.book-sticker img { width: 5rem; height: 5rem; object-fit: contain; }
+.book-sticker { font-size: 2rem; }
+.book-message { white-space: pre-wrap; text-align: start; font-size: 1.25rem; line-height: 1.55; }
+@media print {
+  .card-book { max-width: none; padding: 0; color: #241c16; }
+  .card-book .book-actions, body:has(.card-book) .toast { display: none !important; }
+  .card-book .book-cover, .card-book .book-card { padding: 0; margin: 0; border: 0; background: none; }
+  .card-book .book-card { break-before: page; }
+  .card-book .book-cover .table-canvas { max-width: 18cm; margin: 1cm auto; }
+  .card-book .placed-item::before, .card-book .placed-item::after { display: none; }
+  .card-book * { animation: none !important; }
+}

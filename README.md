@@ -8,7 +8,7 @@ Decorate a Thanksgiving table, share the link, and let friends and family leave 
 
 - **Decorate** – drag 40+ hand-drawn dishes and decorations onto your table. Select a piece and use **Bring to front** to place it above overlapping decorations. Works on phones and desktops.
 - **Share** – one-tap WhatsApp, Messages and Email, ready-made messages, a QR code and a story image. Guests leave a card with a food sticker.
-- **Private cards** – cards are sealed: only the table's host can read them and see who wrote them.
+- **Private cards** – cards are sealed: only the table's host can read them and see who wrote them. Open the cards list and choose **Save my cards as a book** to print the decorated table and each card, or save a PDF using your browser.
 - **Unlock** – more pieces unlock as friends leave you cards (3, 5, 10 and 20 cards).
 - **Leaderboard** – hosts can opt in to show their table on the most-loved tables board.
 - **No accounts** – the browser that creates a table holds its private edit key.

@@ -226,7 +226,8 @@ function scheduleSave() {
 
 function render() {
   const pages = { home, pantry, finish, guest, leaderboard:leaderboardPage, loading:loadingPage, missing:missingPage };
-  document.querySelector('#app').innerHTML = (pages[state.page] || studio)() + modal();
+  const previewBook = state.isOwner && state.modal?.type === 'book';
+  document.querySelector('#app').innerHTML = previewBook ? cardBook() : (pages[state.page] || studio)() + modal();
   bind();
   scheduleSave();
 }
@@ -265,6 +266,19 @@ const SENT_KEY = id => `harvest-table:sent:${id}`;
 function rememberSent(tableId, card) { const sent = readJson(SENT_KEY(tableId), {}); sent[card.id] = { message:card.message, name:card.name, anonymous:card.anonymous }; store.set(SENT_KEY(tableId), JSON.stringify(sent)); }
 function withMySentCards(tableId, cards) { const sent = readJson(SENT_KEY(tableId), {}); return cards.map(c => sent[c.id] ? { ...c, ...sent[c.id], mine:true } : c); }
 function cardIcon(c) { const f = foodById(c.food); return f ? `<img src="${assetFor(f)}" alt=""/>` : '<span>♡</span>'; }
+// This view uses only cards already returned to their host; it has no share URL or public route.
+function cardBook() {
+  const cards = state.cards.filter(c => !c.sealed);
+  return `<main class="card-book">
+    <nav class="book-actions" aria-label="Card book actions"><button class="secondary" data-book-back>Back to cards</button><button class="primary" data-print-book>Print or save PDF</button></nav>
+    <section class="book-cover"><p class="eyebrow">DecoThanks · A keepsake</p><h1 tabindex="-1">${esc(hostLabel())} thank-you book</h1>
+      <p>${cards.length} thank-you card${cards.length === 1 ? '' : 's'}</p>
+      <div class="table-canvas">${tableArt()}<div class="placement-layer">${state.items.map(item => placed(item, true)).join('')}</div></div>
+    </section>
+    ${cards.map((c, i) => `<article class="book-card"><p class="eyebrow">Card ${i + 1} of ${cards.length}</p><div class="book-sticker">${cardIcon(c)}</div>
+      <h2>From ${esc(cardFrom(c))}</h2><p class="book-message">${esc(c.message)}</p></article>`).join('')}
+  </main>`;
+}
 function cardSticker(card, i) {
   const angle = i * 2.39996;
   const r = 0.6 + 0.4 * ((i % 5) / 4);
@@ -306,7 +320,7 @@ function modal() {
     body = `<div class="card-read"><div class="card-read-icon">${cardIcon(c)}</div><p class="card-message">${esc(c.message)}</p><p class="card-from">— ${esc(cardFrom(c))}</p></div><div class="modal-actions">${state.isOwner?`<button class="secondary danger" data-delete-card="${esc(c.id)}">Remove card</button>`:''}<button class="secondary" data-cards>All cards</button><button class="primary" data-close>Close</button></div>`;
   } else if (m.type === 'list') {
     const n = state.cards.length;
-    body = `<h2>Thank-you cards <small>${n}</small></h2>${n?`<div class="card-list">${state.cards.map(c=>`<button class="card-row" data-read="${esc(c.id)}"><span class="card-row-icon">${cardIcon(c)}</span><span><strong>${c.sealed?'💌 Sealed card':esc(c.message)}</strong><small>${c.mine?'Your card · only you and the host can read it':c.sealed?'Only the host can read it':esc(cardFrom(c))}</small></span></button>`).join('')}</div>${state.isOwner?'':`<p class="modal-note">Only ${state.hostName?esc(state.hostName):'the host'} can read these cards. You can always see the ones you wrote.</p>`}`:`<p class="modal-sub">No cards yet. ${state.isOwner?'Share your link so friends can leave some!':'Be the first to leave one!'}</p>`}<div class="modal-actions">${state.isOwner?'<button class="secondary" data-share>Share my link</button>':''}<button class="primary" data-write>Write a card <span>♡</span></button></div>`;
+    body = `<h2>Thank-you cards <small>${n}</small></h2>${n?`<div class="card-list">${state.cards.map(c=>`<button class="card-row" data-read="${esc(c.id)}"><span class="card-row-icon">${cardIcon(c)}</span><span><strong>${c.sealed?'💌 Sealed card':esc(c.message)}</strong><small>${c.mine?'Your card · only you and the host can read it':c.sealed?'Only the host can read it':esc(cardFrom(c))}</small></span></button>`).join('')}</div>${state.isOwner?'':`<p class="modal-note">Only ${state.hostName?esc(state.hostName):'the host'} can read these cards. You can always see the ones you wrote.</p>`}`:`<p class="modal-sub">No cards yet. ${state.isOwner?'Share your link so friends can leave some!':'Be the first to leave one!'}</p>`}<div class="modal-actions">${state.isOwner && state.cards.some(c => !c.sealed)?'<button class="secondary" data-open-book>Save my cards as a book</button>':''}${state.isOwner?'<button class="secondary" data-share>Share my link</button>':''}<button class="primary" data-write>Write a card <span>♡</span></button></div>`;
   } else if (m.type === 'share') {
     const tplKey = m.tpl || 'family';
     const msg = state.shareUrl ? TEMPLATES[tplKey].text(state.hostName ? possessive(state.hostName) : 'my', state.shareUrl, pageBase()) : '';
@@ -431,6 +445,14 @@ function bind(){
   on('[data-share]', ()=>{ state.shareUrl = state.remoteId ? tableLink() : ''; state.modal={type:'share'}; render(); if (matchMedia('(pointer:fine)').matches) document.querySelector('#host-name')?.focus(); });
   on('[data-write]', ()=>{ state.modal={type:'write'}; render(); if (matchMedia('(pointer:fine)').matches) document.querySelector('[data-card-form] textarea')?.focus(); });
   on('[data-cards]', ()=>{ state.modal={type:'list'}; render(); });
+  on('[data-open-book]', () => {
+    if (!state.isOwner || !state.cards.some(c => !c.sealed)) return;
+    state.modal = {type:'book'}; render(); document.querySelector('.card-book h1')?.focus();
+  });
+  on('[data-book-back]', () => {
+    state.modal = {type:'list'}; render(); document.querySelector('[data-open-book]')?.focus();
+  });
+  on('[data-print-book]', () => { if (state.isOwner) window.print(); });
   on('[data-read]', (e,b)=>{ e.stopPropagation(); state.modal={type:'read', id:b.dataset.read}; render(); });
   on('[data-close]', closeModal);
   on('[data-menu-open]', ()=>{ state.modal={type:'menu'}; render(); });

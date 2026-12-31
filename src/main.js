@@ -226,8 +226,13 @@ function scheduleSave() {
 
 function render() {
   const pages = { home, pantry, finish, guest, leaderboard:leaderboardPage, loading:loadingPage, missing:missingPage };
-  document.querySelector('#app').innerHTML = (pages[state.page] || studio)() + modal();
+  const app = document.querySelector('#app');
+  app.innerHTML = (pages[state.page] || studio)() + modal();
   bind();
+  if (state.modal?.type === 'clear') {
+    app.querySelector('main')?.setAttribute('inert', '');
+    app.querySelector('[data-keep-clear]')?.focus({preventScroll: true});
+  }
   scheduleSave();
 }
 function music() { return `<button class="music-toggle" data-music aria-label="${state.musicMuted?'Play':'Mute'} theme song" title="Play or mute theme song">${state.musicMuted?'♫':'🔊'}</button>`; }
@@ -279,7 +284,7 @@ function cardLayer() {
   if (pages < 2) return stickers;
   return stickers + `<div class="card-pager"><button data-card-page="-1" ${p===0?'disabled':''} aria-label="Previous table of cards">‹</button><span>🍽️ Table ${p+1} of ${pages}<small>${state.cards.length} cards</small></span><button data-card-page="1" ${p>=pages-1?'disabled':''} aria-label="Next table of cards">›</button></div>`;
 }
-function studio() { const visible = foods.filter(x=>state.filter==='all'||x[2]===state.filter); return `<main class="studio-page">${header('studio')}<div class="studio-layout"><aside class="studio-aside"><div class="aside-top"><div><p class="eyebrow">Your canvas</p><h2>Table studio</h2></div><span class="count"><b>${state.items.length}</b><small>pieces</small></span></div><p class="aside-desc">Choose a piece, then give it a place at the table. There is no wrong way to gather.</p><div class="progress"><span style="width:${Math.min(100,Math.max(8,state.items.length*8))}%"></span></div><button class="received-cards" data-cards><span>♡</span><div><b>${state.cards.length}</b><small>thank-you cards received</small></div></button>${unlockWidget()}<button class="settings-link" data-menu="settings">⚙️ Table settings</button><div class="filter-list">${Object.keys(categoryNames).map(k=>`<button class="filter ${state.filter===k?'selected':''}" data-filter="${k}"><span>${k==='all'?'✦':categoryArt[k]}</span>${categoryNames[k]}<b>${k==='all'?foods.length:foods.filter(x=>x[2]===k).length}</b></button>`).join('')}</div><button class="random-button" data-random><span>✧</span> Surprise me</button><button class="pantry-link" data-page="pantry">Browse all pieces <span>→</span></button></aside><section class="workspace"><div class="workspace-top"><div><p class="eyebrow">Thursday, November 26</p><h3>${esc(hostLabel())} Thanksgiving table <span>·</span> <em>${state.remoteId?'shared · saves automatically':'just getting started'}</em></h3></div><div class="workspace-actions"><button class="icon-button" data-undo title="Undo" aria-label="Undo" ${state.history.length ? '' : 'disabled'}>↶</button><button class="icon-button" data-redo title="Redo" aria-label="Redo" ${state.future.length ? '' : 'disabled'}>↷</button><button class="icon-button" data-clear title="Clear table">⌫</button><button class="share-button" data-share>Share table</button><button class="finish-button" data-finish>Finish decorating <span>→</span></button></div></div><div class="table-stage"><div class="table-canvas" id="table-canvas" style="--zoom:${state.zoom}">${tableArt()}<div class="placement-layer">${state.items.map(item=>placed(item)).join('')}${cardLayer()}<div class="drop-hint ${state.items.length?'hidden':''}"><span>✦</span><strong>Start with a little something</strong><small>Pick a favorite from the pantry</small></div></div></div></div><div class="studio-bottom"><div class="quick-tools"><button data-rotate>↻ Rotate</button><button data-duplicate>＋ Duplicate</button><button data-front ${state.items.some(item=>item.uid===state.selected)?'':'disabled'}>Bring to front</button><button data-delete>× Remove</button></div><div class="zoom-tools"><button data-zoom="-">−</button><span>${Math.round(state.zoom*100)}%</span><button data-zoom="+">＋</button></div><div class="gratitude"><span>♡</span><button data-write>Write a thank-you card</button><button data-share class="gratitude-share">Invite friends to write one →</button></div></div></section><aside class="mini-pantry"><div class="mini-heading"><h3>Pick a piece</h3><button data-page="pantry">View all</button></div><div class="mini-tabs"><button class="mini-tab ${state.filter==='all'?'active':''}" data-filter="all">All</button><button class="mini-tab ${state.filter==='mains'?'active':''}" data-filter="mains">Mains</button><button class="mini-tab ${state.filter==='sides'?'active':''}" data-filter="sides">Sides</button><button class="mini-tab ${state.filter==='desserts'?'active':''}" data-filter="desserts">Sweet</button></div><div class="mini-grid">${visible.slice(0,12).map(item=>foodCard(item)).join('')}</div><button class="feast-button" data-feast><span>✦</span> Build the ultimate feast</button></aside></div></main>`; }
+function studio() { const visible = foods.filter(x=>state.filter==='all'||x[2]===state.filter); return `<main class="studio-page">${header('studio')}<div class="studio-layout"><aside class="studio-aside"><div class="aside-top"><div><p class="eyebrow">Your canvas</p><h2>Table studio</h2></div><span class="count"><b>${state.items.length}</b><small>pieces</small></span></div><p class="aside-desc">Choose a piece, then give it a place at the table. There is no wrong way to gather.</p><div class="progress"><span style="width:${Math.min(100,Math.max(8,state.items.length*8))}%"></span></div><button class="received-cards" data-cards><span>♡</span><div><b>${state.cards.length}</b><small>thank-you cards received</small></div></button>${unlockWidget()}<button class="settings-link" data-menu="settings">⚙️ Table settings</button><div class="filter-list">${Object.keys(categoryNames).map(k=>`<button class="filter ${state.filter===k?'selected':''}" data-filter="${k}"><span>${k==='all'?'✦':categoryArt[k]}</span>${categoryNames[k]}<b>${k==='all'?foods.length:foods.filter(x=>x[2]===k).length}</b></button>`).join('')}</div><button class="random-button" data-random><span>✧</span> Surprise me</button><button class="pantry-link" data-page="pantry">Browse all pieces <span>→</span></button></aside><section class="workspace"><div class="workspace-top"><div><p class="eyebrow">Thursday, November 26</p><h3>${esc(hostLabel())} Thanksgiving table <span>·</span> <em>${state.remoteId?'shared · saves automatically':'just getting started'}</em></h3></div><div class="workspace-actions"><button class="icon-button" data-undo title="Undo" aria-label="Undo" ${state.history.length ? '' : 'disabled'}>↶</button><button class="icon-button" data-redo title="Redo" aria-label="Redo" ${state.future.length ? '' : 'disabled'}>↷</button><button class="icon-button" data-clear title="Clear table" aria-label="Clear table" ${state.items.length?'':'disabled'}>⌫</button><button class="share-button" data-share>Share table</button><button class="finish-button" data-finish>Finish decorating <span>→</span></button></div></div><div class="table-stage"><div class="table-canvas" id="table-canvas" style="--zoom:${state.zoom}">${tableArt()}<div class="placement-layer">${state.items.map(item=>placed(item)).join('')}${cardLayer()}<div class="drop-hint ${state.items.length?'hidden':''}"><span>✦</span><strong>Start with a little something</strong><small>Pick a favorite from the pantry</small></div></div></div></div><div class="studio-bottom"><div class="quick-tools"><button data-rotate>↻ Rotate</button><button data-duplicate>＋ Duplicate</button><button data-front ${state.items.some(item=>item.uid===state.selected)?'':'disabled'}>Bring to front</button><button data-delete>× Remove</button></div><div class="zoom-tools"><button data-zoom="-">−</button><span>${Math.round(state.zoom*100)}%</span><button data-zoom="+">＋</button></div><div class="gratitude"><span>♡</span><button data-write>Write a thank-you card</button><button data-share class="gratitude-share">Invite friends to write one →</button></div></div></section><aside class="mini-pantry"><div class="mini-heading"><h3>Pick a piece</h3><button data-page="pantry">View all</button></div><div class="mini-tabs"><button class="mini-tab ${state.filter==='all'?'active':''}" data-filter="all">All</button><button class="mini-tab ${state.filter==='mains'?'active':''}" data-filter="mains">Mains</button><button class="mini-tab ${state.filter==='sides'?'active':''}" data-filter="sides">Sides</button><button class="mini-tab ${state.filter==='desserts'?'active':''}" data-filter="desserts">Sweet</button></div><div class="mini-grid">${visible.slice(0,12).map(item=>foodCard(item)).join('')}</div><button class="feast-button" data-feast><span>✦</span> Build the ultimate feast</button></aside></div></main>`; }
 function guest() { const n = state.cards.length; const who = state.hostName ? esc(state.hostName) : 'the host'; return `<main class="guest-page">${guestHeader()}<section class="guest-layout"><div class="guest-copy"><p class="eyebrow">You’re invited to the table</p><h1>${state.hostName?esc(possessive(state.hostName)):'A friend’s'} <em>Thanksgiving table</em></h1><p>Leave ${who} a thank-you card. It’ll sit right on the table next to everyone else’s, sealed so only ${who} can read it.</p><div class="guest-actions"><button class="primary" data-write>Write a thank-you card <span>♡</span></button><button class="secondary" data-cards>See the cards <span>${n}</span></button></div><button class="text-link" data-new-table>Make your own table →</button></div><div class="table-stage guest-stage"><div class="table-canvas">${tableArt()}<div class="placement-layer">${state.items.map(item=>placed(item, true)).join('')}${cardLayer()}${n?'':`<div class="drop-hint"><span>♡</span><strong>No cards yet</strong><small>Be the first to leave one</small></div>`}</div></div></div></section></main>`; }
 function placed(x, readonly=false) { const fx = pendingFx && pendingFx.uid === x.uid ? pendingFx.cls : ''; return `<div class="placed-item ${readonly?'readonly':''} ${!readonly&&state.selected===x.uid?'chosen':''} ${HOT_FOOD.has(x.kind)?'fx-steam':''} ${x.kind==='candle'?'fx-flicker':''} ${fx}" data-uid="${x.uid}" style="left:${x.x}%;top:${x.y}%;transform:translate(-50%,-50%) rotate(${x.rotate}deg) scale(${x.scale});z-index:${x.z}"><img src="${esc(x.asset)}" alt="${esc(x.name)}" draggable="false"/>${readonly?'':`<button class="item-remove" data-item-delete="${x.uid}">×</button>`}</div>`; }
 function leaderboardPage() {
@@ -298,7 +303,10 @@ function modal() {
   const m = state.modal; if (!m) return '';
   const who = state.hostName ? esc(state.hostName) : 'the host';
   let body = '';
-  if (m.type === 'write') {
+  if (m.type === 'clear') {
+    const n = state.items.length;
+    body = `<h2 id="clear-title">Clear ${n===1?'this piece':`all ${n} pieces`}?</h2><p class="modal-sub" id="clear-description">This removes the pieces from your table, but keeps your thank-you cards. You can use Undo to bring the pieces back.</p><div class="modal-actions"><button class="secondary danger" data-confirm-clear>Clear</button><button class="primary" data-close data-keep-clear>Keep</button></div>`;
+  } else if (m.type === 'write') {
     body = `<h2>Write a thank-you card</h2><p class="modal-sub">${state.isOwner?'Add a card to your own table':`For ${state.hostName?esc(possessive(state.hostName)):'the host’s'} Thanksgiving table`}</p><form data-card-form novalidate><label class="field"><span>Your message</span><textarea name="message" maxlength="600" rows="5" placeholder="I’m thankful for you because…"></textarea></label><div class="field-row"><label class="field"><span>Your name</span><input name="name" maxlength="60" autocomplete="name" placeholder="Optional"/></label><label class="check"><input type="checkbox" name="anonymous"/> Send anonymously</label></div><fieldset class="sticker-pick"><legend>Pick a sticker for your card</legend>${cardFoods.map((id, i) => { const f = foodById(id); return `<label title="${f[1]}"><input type="radio" name="food" value="${id}" ${i===0?'checked':''}/><img src="${assetFor(f)}" alt="${f[1]}"/></label>`; }).join('')}</fieldset><p class="form-error" hidden></p><div class="modal-actions"><button type="button" class="secondary" data-close>Cancel</button><button type="submit" class="primary">Place card on table <span>♡</span></button></div></form>`;
   } else if (m.type === 'read') {
     const c = state.cards.find(x => x.id === m.id); if (!c) return '';
@@ -359,7 +367,8 @@ ${emailEnabled?`<form data-email-form novalidate><label class="field"><span>Emai
   } else if (m.type === 'terms') {
     body = `<h2>Terms</h2><div class="policy"><p>Be kind. Cards are meant to say thank you.</p><p>Don’t post anything hateful, harassing, sexual, or anyone’s private information. We may remove cards or tables that break these rules.</p><p>You’re responsible for what you write. DecoThanks is provided as is, without warranties.</p></div><div class="modal-actions"><button class="primary" data-close>Close</button></div>`;
   }
-  return `<div class="modal-backdrop ${m.type==='menu'?'menu-backdrop':''} ${m.type==='write'?'write-backdrop':''}"><div class="modal" role="dialog" aria-modal="true"><button class="modal-x" data-close aria-label="Close">×</button>${body}</div></div>`;
+  const dialogAttrs = m.type === 'clear' ? 'role="alertdialog" aria-labelledby="clear-title" aria-describedby="clear-description" data-clear-dialog' : 'role="dialog"';
+  return `<div class="modal-backdrop ${m.type==='menu'?'menu-backdrop':''} ${m.type==='write'?'write-backdrop':''}"><div class="modal" ${dialogAttrs} aria-modal="true"><button class="modal-x" data-close aria-label="Close">×</button>${body}</div></div>`;
 }
 
 function bringSelectedToFront() {
@@ -390,7 +399,15 @@ function openLeaderboard() {
   if (!hasBackend) return;
   fetchLeaderboard().then(rows => { state.leaderboard = rows; }).catch(err => { console.warn(err); state.leaderboard = { error: 'Couldn’t load the leaderboard. Try again in a moment.' }; }).finally(() => { if (state.page === 'leaderboard') render(); });
 }
-function closeModal() { state.modal = null; render(); }
+function closeModal() {
+  const wasClear = state.modal?.type === 'clear';
+  state.modal = null;
+  render();
+  if (wasClear) {
+    // The clear control is disabled after a successful clear; focus Undo instead.
+    document.querySelector(state.items.length?'[data-clear]':'[data-undo]')?.focus({preventScroll: true});
+  }
+}
 async function submitCard(form) {
   const data = new FormData(form);
   const errorEl = form.querySelector('.form-error');
@@ -536,7 +553,12 @@ function bind(){
   });
   on('[data-undo]', () => restoreItems(state.history, state.future));
   on('[data-redo]', () => restoreItems(state.future, state.history));
-  document.querySelector('[data-clear]')?.addEventListener('click',()=>{if(state.items.length){snapshot();state.items=[];render()}});
+  on('[data-clear]', () => { if (state.items.length) { state.modal = {type:'clear'}; render(); } });
+  on('[data-confirm-clear]', () => {
+    if (state.modal?.type !== 'clear') return;
+    if (state.items.length) { snapshot(); state.items = []; }
+    closeModal();
+  });
   document.querySelector('[data-rotate]')?.addEventListener('click',()=>{const i=state.items.find(x=>x.uid===state.selected);if(i){snapshot();i.rotate+=15;render()}});
   document.querySelector('[data-duplicate]')?.addEventListener('click',()=>{const i=state.items.find(x=>x.uid===state.selected);if(i){snapshot();state.items.push({...i,uid:Date.now(),x:i.x+5,y:i.y+4,z:state.items.length+3});render()}});
   document.querySelector('[data-front]')?.addEventListener('click', bringSelectedToFront);
@@ -547,5 +569,17 @@ function bind(){
   document.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>{state.zoom=Math.max(.7,Math.min(1.3,state.zoom+(b.dataset.zoom==='+'?.1:-.1)));render()});
   document.querySelector('[data-download]')?.addEventListener('click',()=>{const abs=p=>esc(new URL(p,location.href).href);const inner=state.items.map(item=>`<image href="${abs(item.asset)}" x="${item.x*6.2-310}" y="${item.y*4.1-205}" width="145" height="115" preserveAspectRatio="xMidYMid meet" transform="rotate(${item.rotate} ${item.x*6.2-237.5} ${item.y*4.1-147.5})"/>`).join('');const file=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 410"><image href="${abs(`${BASE_URL}thanksgiving-table.webp`)}" width="620" height="410" preserveAspectRatio="xMidYMid slice"/>${inner}<text x="310" y="390" text-anchor="middle" fill="#a16b50" font-family="Georgia" font-size="14">gathered at our table</text></svg>`;const blob=new Blob([file],{type:'image/svg+xml'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-thanksgiving-table.svg';a.click()});
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.modal) closeModal(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && state.modal) {
+    if (state.modal.type === 'clear') e.preventDefault();
+    closeModal();
+  } else if (e.key === 'Tab' && state.modal?.type === 'clear') {
+    const buttons = [...document.querySelectorAll('[data-clear-dialog] button:not([disabled])')];
+    const edge = e.shiftKey ? buttons[0] : buttons.at(-1);
+    if (document.activeElement === edge) {
+      e.preventDefault();
+      (e.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+    }
+  }
+});
 init();

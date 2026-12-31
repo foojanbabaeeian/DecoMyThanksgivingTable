@@ -238,3 +238,87 @@ test('a full drag is a single undoable and redoable edit', async ({ page }) => {
   await page.getByRole('button', { name: 'Redo', exact: true }).click();
   expect(await position()).toEqual(end);
 });
+
+test('clear table asks first and Keep preserves pieces and undo history', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: /Create my table/ }).click();
+  const clear = page.locator('[data-clear]');
+  await page.getByRole('button', { name: /Build the ultimate feast/ }).click();
+  const pieces = page.locator('#table-canvas .placed-item');
+  const ids = () => pieces.evaluateAll(nodes => nodes.map(el => el.dataset.uid));
+  const before = await ids();
+
+  await clear.click();
+  const dialog = page.getByRole('alertdialog', { name: `Clear all ${before.length} pieces?` });
+  await expect(dialog).toBeVisible();
+  await expect(pieces).toHaveCount(before.length);
+  const keep = dialog.getByRole('button', { name: 'Keep', exact: true });
+  await expect(keep).toBeFocused();
+  await expect(page.locator('main.studio-page')).toHaveAttribute('inert', '');
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(keep).toBeFocused();
+  await keep.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(clear).toBeFocused();
+  expect(await ids()).toEqual(before);
+
+  // Cancelled confirmation must not add an undo step or discard redo.
+  await page.getByTitle('Undo', { exact: true }).click();
+  await expect(pieces).toHaveCount(0);
+  await expect(clear).toBeDisabled();
+  await page.getByTitle('Redo', { exact: true }).click();
+  expect(await ids()).toEqual(before);
+});
+
+test('clear table only removes placed pieces on explicit confirmation and remains undoable', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: /Create my table/ }).click();
+  await page.getByRole('button', { name: /Build the ultimate feast/ }).click();
+  const pieces = page.locator('#table-canvas .placed-item');
+  const count = await pieces.count();
+  await page.getByRole('button', { name: /Write a thank-you card/ }).click();
+  await page.locator('textarea[name=message]').fill('A card to keep');
+  await page.getByRole('button', { name: /Place card on table/ }).click();
+  const card = page.locator('.card-sticker');
+  await expect(card).toHaveCount(1);
+
+  await page.locator('[data-clear]').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(pieces).toHaveCount(0);
+  await expect(card).toHaveCount(1);
+  await expect(page.getByTitle('Undo', { exact: true })).toBeFocused();
+  await page.getByTitle('Undo', { exact: true }).click();
+  await expect(pieces).toHaveCount(count);
+  await expect(card).toHaveCount(1);
+  await page.getByTitle('Redo', { exact: true }).click();
+  await expect(pieces).toHaveCount(0);
+  await expect(card).toHaveCount(1);
+});
+
+test('clear table on a phone can be dismissed by Escape, backdrop or Close', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('./');
+  await page.getByRole('button', { name: /Create my table/ }).click();
+  await page.getByRole('button', { name: /Build the ultimate feast/ }).click();
+  const pieces = page.locator('#table-canvas .placed-item');
+  const count = await pieces.count();
+  const clear = page.locator('[data-clear]');
+  const dialog = page.getByRole('alertdialog');
+  const open = async () => { await clear.click(); await expect(dialog).toBeVisible(); };
+  const unchanged = async () => {
+    await expect(dialog).toHaveCount(0);
+    await expect(pieces).toHaveCount(count);
+    await expect(clear).toBeFocused();
+  };
+  await open();
+  await page.keyboard.press('Escape');
+  await unchanged();
+  await open();
+  await page.locator('.modal-backdrop').click({ position: { x: 5, y: 5 } });
+  await unchanged();
+  await open();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await unchanged();
+});
